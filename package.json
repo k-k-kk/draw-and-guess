@@ -1,0 +1,27 @@
+{
+  "name": "draw-and-guess",
+  "version": "1.0.0",
+  "description": "支持最多 10 人异地联机的网页版「你画我猜」小游戏（自由出题 + 520+ 网络热梗灵感库 + 防剧透双轨聊天）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "tunnel": "node tunnel.js"
+  },
+  "keywords": [
+    "draw-and-guess",
+    "multiplayer-game",
+    "socket.io",
+    "html5-canvas",
+    "party-game",
+    "pictionary"
+  ],
+  "author": "kk",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

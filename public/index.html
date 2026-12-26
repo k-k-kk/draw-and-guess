@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="color-scheme" content="light only" />
+  <title>你画我猜 · 自由出题联机派对</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 登录 / 进房界面 -->
+  <div id="join-screen" class="join-screen">
+    <div class="join-card">
+      <div class="brand-header">
+        <span class="brand-icon">🎨</span>
+        <h1>你画我猜</h1>
+        <p class="brand-sub">纯自由出题 · 最多 10 人异地联机派对</p>
+      </div>
+
+      <form id="join-form" autocomplete="off">
+        <div class="field-group">
+          <label>选个头像</label>
+          <div id="avatar-grid" class="avatar-grid"></div>
+        </div>
+
+        <div class="field-group">
+          <label for="nickname-input">你的昵称</label>
+          <input id="nickname-input" type="text" maxlength="16" placeholder="输入大家好认的名字..." required />
+        </div>
+
+        <div class="field-group">
+          <label for="room-input">房间号（同房间号即可联机，最多 10 人）</label>
+          <input id="room-input" type="text" maxlength="12" value="8888" placeholder="例如 8888" required />
+        </div>
+
+        <div id="join-error" class="error-banner hidden"></div>
+
+        <button type="submit" id="join-btn" class="primary-btn large-btn">进入房间 🚀</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 游戏主界面 -->
+  <div id="game-screen" class="game-screen hidden">
+    <!-- 顶部状态栏 -->
+    <header class="top-bar">
+      <div class="top-left">
+        <span class="room-pill"><span class="hide-xs">房间 </span><strong id="ui-room-code">8888</strong></span>
+        <button id="copy-link-btn" class="ghost-btn small-btn" title="复制邀请链接发给朋友">🔗 <span class="hide-xs">复制</span>邀请<span class="hide-xs">链接</span></button>
+        <span id="ui-round-badge" class="round-pill hidden">第 1/2 轮</span>
+      </div>
+
+      <div class="top-center">
+        <div id="ui-word-banner" class="word-banner">等待开局...</div>
+        <div id="ui-drawer-actions" class="drawer-quick-actions hidden">
+          <button id="reveal-hint-btn" class="ghost-btn small-btn" title="随机公开答案里的一个字">💡 放一字提示</button>
+          <button id="end-turn-btn" class="ghost-btn small-btn danger-text" title="提前结束本回合">⏭️ 结束本轮</button>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <button id="sound-toggle-btn" class="ghost-btn icon-only-btn" title="音效开关">🔊</button>
+        <div id="ui-timer" class="timer-pill">--</div>
+      </div>
+    </header>
+
+    <!-- 主体布局：左侧玩家列表 + 中间画板 + 右侧猜词聊天 -->
+    <main class="main-grid">
+      <!-- 玩家积分榜 -->
+      <aside class="players-panel">
+        <div class="panel-header">
+          <span>在线玩家</span>
+          <span id="ui-player-count" class="count-badge">0 / 10</span>
+        </div>
+        <div id="players-list" class="players-list"></div>
+      </aside>
+
+      <!-- 画板与阶段浮层 -->
+      <section class="stage-panel">
+        <div class="canvas-wrapper" id="canvas-wrapper">
+          <canvas id="draw-canvas" width="960" height="600"></canvas>
+
+          <!-- 浮层1：等待大厅 -->
+          <div id="overlay-lobby" class="stage-overlay hidden">
+            <div class="overlay-card">
+              <h2>🏠 房间准备大厅</h2>
+              <p class="muted-text">把上方「邀请链接」发给朋友，点开输昵称就能进（2~10 人可开局）</p>
+
+              <div class="settings-box">
+                <div class="setting-row">
+                  <label for="setting-rounds">游戏总轮数（每人每轮画 1 次）</label>
+                  <select id="setting-rounds">
+                    <option value="1">1 轮（快速局）</option>
+                    <option value="2" selected>2 轮（标准局）</option>
+                    <option value="3">3 轮（尽兴局）</option>
+                    <option value="4">4 轮</option>
+                    <option value="5">5 轮</option>
+                  </select>
+                </div>
+                <div class="setting-row">
+                  <label for="setting-time">每回合作画时长</label>
+                  <select id="setting-time">
+                    <option value="60">60 秒（快节奏）</option>
+                    <option value="90" selected>90 秒（推荐）</option>
+                    <option value="120">120 秒（精细画作）</option>
+                    <option value="150">150 秒（灵魂大作）</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="lobby-host-controls">
+                <button id="start-game-btn" class="primary-btn large-btn">开始游戏 🎮</button>
+              </div>
+              <p id="lobby-guest-tip" class="muted-text hidden">等待房主调整设置并开始游戏...</p>
+            </div>
+          </div>
+
+          <!-- 浮层2：画手自由出题 / 其他人等待出题 -->
+          <div id="overlay-choose" class="stage-overlay hidden">
+            <!-- 画手视角 -->
+            <div id="choose-drawer-box" class="overlay-card choose-card hidden">
+              <h2>✏️ 轮到你出题啦！</h2>
+              <p class="muted-text compact-sub">可自由手敲任何熟人内部梗，也可直接点下方灵感词一键填入（填入后仍可随意改字）</p>
+
+              <form id="word-form" autocomplete="off">
+                <div class="choose-inputs-grid">
+                  <div class="field-group compact-field">
+                    <label for="secret-word-input">题目答案（必填，1~20 字）</label>
+                    <input id="secret-word-input" type="text" maxlength="20" placeholder="输入题目，或点击下方灵感词..." required />
+                  </div>
+
+                  <div class="field-group compact-field">
+                    <label for="category-input">提示分类（选填，最多 12 字）</label>
+                    <input id="category-input" type="text" maxlength="12" placeholder="如：内部梗 / 热梗 / 美食" />
+                  </div>
+                </div>
+
+                <!-- 520+ 热梗与脑洞灵感百宝箱 -->
+                <div class="inspiration-box">
+                  <div class="inspiration-header">
+                    <div id="idea-category-tabs" class="idea-tabs"></div>
+                    <button type="button" id="refresh-ideas-btn" class="ghost-btn small-btn refresh-btn">🔄 换一批</button>
+                  </div>
+                  <div id="idea-grid" class="idea-grid"></div>
+                </div>
+
+                <div class="btn-row">
+                  <button type="submit" class="primary-btn">确认题目，开始画！🎨</button>
+                  <button type="button" id="skip-choose-btn" class="ghost-btn">跳过本轮</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- 猜词者等待视角 -->
+            <div id="choose-wait-box" class="overlay-card hidden">
+              <div class="pulse-emoji">🤔</div>
+              <h2 id="choose-wait-title">画手正在现场憋题目...</h2>
+              <p class="muted-text">准备好键盘，等会儿直接在聊天框输入答案即可猜词！</p>
+            </div>
+          </div>
+
+          <!-- 浮层3：单回合结算 -->
+          <div id="overlay-turn-end" class="stage-overlay hidden">
+            <div class="overlay-card">
+              <p id="turn-end-reason" class="muted-text">回合结束</p>
+              <h2>本轮答案：<span id="turn-end-answer" class="highlight-answer"></span></h2>
+              <div id="turn-end-scores" class="turn-score-list"></div>
+            </div>
+          </div>
+
+          <!-- 浮层4：整局结束总排行榜 -->
+          <div id="overlay-game-over" class="stage-overlay hidden">
+            <div class="overlay-card wide-card">
+              <h2>🏆 本局最终排行榜</h2>
+              <p id="game-over-reason" class="muted-text"></p>
+              <div id="final-leaderboard" class="final-leaderboard"></div>
+              <div id="gameover-host-controls" class="btn-row">
+                <button id="play-again-btn" class="primary-btn">再来一局 🚀</button>
+                <button id="back-lobby-btn" class="ghost-btn">返回房间调整设置</button>
+              </div>
+              <p id="gameover-guest-tip" class="muted-text hidden">等待房主开启下一局...</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 画笔工具栏（仅当前画手作画时自动展开，猜词时自动收起） -->
+        <div id="toolbar" class="toolbar hidden">
+          <div class="toolbar-colors-row">
+            <div class="tool-section colors-section" id="color-palette"></div>
+            <label class="custom-color-wrap" title="自定义任意颜色">
+              <input type="color" id="custom-color-picker" value="#111827" />
+              <span>🌈</span>
+            </label>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="tool-section sizes-section" id="size-group">
+            <button type="button" class="size-btn" data-size="4" title="细笔"><span style="width:5px;height:5px"></span></button>
+            <button type="button" class="size-btn active" data-size="9" title="中笔"><span style="width:9px;height:9px"></span></button>
+            <button type="button" class="size-btn" data-size="18" title="粗笔"><span style="width:14px;height:14px"></span></button>
+            <button type="button" class="size-btn" data-size="30" title="特粗"><span style="width:20px;height:20px"></span></button>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="tool-section actions-section">
+            <button type="button" class="tool-btn active" id="tool-brush" title="画笔">✏️ 画笔</button>
+            <button type="button" class="tool-btn" id="tool-fill" title="油漆桶填充闭合区域">🪣 填充</button>
+            <button type="button" class="tool-btn" id="tool-eraser" title="橡皮擦">🧽 橡皮</button>
+            <button type="button" class="tool-btn" id="action-undo" title="撤销上一笔">↩️ 撤销</button>
+            <button type="button" class="tool-btn danger-text" id="action-clear" title="清空整张画布">🗑️ 清空</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 聊天与猜词面板 -->
+      <aside class="chat-panel">
+        <div class="panel-header">
+          <span>猜词 & 弹幕互动</span>
+          <span id="chat-channel-badge" class="channel-badge">公屏猜词</span>
+        </div>
+        <div id="chat-messages" class="chat-messages"></div>
+        <form id="chat-form" class="chat-form" autocomplete="off">
+          <input id="chat-input" type="text" maxlength="80" placeholder="直接输入答案猜词，或发消息互动..." />
+          <button type="submit" class="primary-btn send-btn">发送</button>
+        </form>
+      </aside>
+    </main>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="words.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
